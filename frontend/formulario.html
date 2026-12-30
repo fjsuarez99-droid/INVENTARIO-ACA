@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Formulario de producto</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="index.html">Inventario</a>
+    </div>
+  </nav>
+
+  <main class="container my-4" style="max-width: 600px;">
+    <h2 id="titulo">Nuevo producto</h2>
+    <form id="form" novalidate>
+      <div class="mb-3">
+        <label class="form-label" for="nombre">Nombre</label>
+        <input class="form-control" id="nombre" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="precio">Precio</label>
+        <input class="form-control" id="precio" type="number" step="0.01" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="stock">Stock</label>
+        <input class="form-control" id="stock" type="number" step="1" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="categoria">Categoría</label>
+        <select class="form-select" id="categoria" required></select>
+      </div>
+      <div id="mensaje" class="text-danger mb-3"></div>
+      <button class="btn btn-success" type="submit">Guardar</button>
+      <a class="btn btn-secondary" href="index.html">Cancelar</a>
+    </form>
+
+    <hr class="my-4">
+    <h5>Nueva categoría</h5>
+    <div class="input-group">
+      <input class="form-control" id="nuevaCategoria" placeholder="Nombre de la categoría">
+      <button class="btn btn-outline-primary" type="button" id="btnCategoria">Agregar</button>
+    </div>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get('id');
+    const mensaje = document.getElementById('mensaje');
+
+    async function cargarCategorias(seleccion) {
+      const categorias = await api.listarCategorias();
+      document.getElementById('categoria').innerHTML = categorias.map(c =>
+        '<option value="' + c.id + '">' + c.nombre + '</option>').join('');
+      if (seleccion) document.getElementById('categoria').value = seleccion;
+    }
+
+    async function iniciar() {
+      try {
+        if (id) {
+          document.getElementById('titulo').textContent = 'Editar producto';
+          const p = await api.verProducto(id);
+          document.getElementById('nombre').value = p.nombre;
+          document.getElementById('precio').value = p.precio;
+          document.getElementById('stock').value = p.stock;
+          await cargarCategorias(p.categoria_id);
+        } else {
+          await cargarCategorias();
+        }
+      } catch (e) { mensaje.textContent = e.message; }
+    }
+
+    document.getElementById('form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const datos = {
+        nombre: document.getElementById('nombre').value.trim(),
+        precio: Number(document.getElementById('precio').value),
+        stock: Number(document.getElementById('stock').value),
+        categoria_id: Number(document.getElementById('categoria').value),
+      };
+      if (!datos.nombre) return mensaje.textContent = 'El nombre es obligatorio';
+      if (!(datos.precio > 0)) return mensaje.textContent = 'El precio debe ser mayor que 0';
+      if (!Number.isInteger(datos.stock) || datos.stock < 0) return mensaje.textContent = 'El stock debe ser un entero de 0 o más';
+      if (!datos.categoria_id) return mensaje.textContent = 'Crea y elige una categoría';
+      try {
+        if (id) await api.editarProducto(id, datos);
+        else await api.crearProducto(datos);
+        location.href = 'index.html';
+      } catch (e) { mensaje.textContent = e.message; }
+    });
+
+    document.getElementById('btnCategoria').addEventListener('click', async () => {
+      const nombre = document.getElementById('nuevaCategoria').value.trim();
+      if (!nombre) return mensaje.textContent = 'Escribe el nombre de la categoría';
+      try {
+        await api.crearCategoria({ nombre });
+        document.getElementById('nuevaCategoria').value = '';
+        mensaje.textContent = '';
+        await cargarCategorias();
+      } catch (e) { mensaje.textContent = e.message; }
+    });
+
+    iniciar();
+  </script>
+</body>
+</html>
